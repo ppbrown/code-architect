@@ -16,7 +16,8 @@ vanilla opencode, but is more reliably generated using /code-architect
 
 The `/code-architect` command looks in the current directory for a file named "spec".
 It will then split up the spec file into smaller files, suitable for easier parsing by agents.
-It will then run individual agents for each generated file.
+It will then run individual agents, sequentially, for each generated file.
+The agent includes unit testing.
 
 
 ## Calling the command
