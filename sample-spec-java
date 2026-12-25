@@ -1,0 +1,79 @@
+You are writing a small Java program. Assume Java 21: use its standard features freely, but no preview features.
+
+# Task
+
+Animated ASCII aquarium for a Linux terminal. Java standard library only, in a single source file (e.g., Aquarium.java), runnable with `java Aquarium.java` (single-file source launcher) or compiled with `javac`. 
+
+# Hard rules
+
+- Only the Java standard library is allowed: java.io, java.nio, java.util, java.util.concurrent, and their subpackages (java.lang is implicit). No third-party dependencies.
+- Use ASCII characters only in the output art (no unicode, no emoji). Then every character is exactly one terminal column.
+- One main loop, one frame clock, one update+draw per frame.
+- Do not call System.exit after setup. Wrap the loop in try/finally so terminal cleanup always runs, and register a JVM shutdown hook as a backstop for SIGINT/SIGTERM.
+
+# Program structure (follow this layout)
+
+Put everything inside one top-level class, Aquarium. The source launcher runs the first top-level class in the file, so all other types must be nested.
+
+1. Constants and sprite data.
+2. Types: Cell (char ch, int col), Fish, Bubble, Weed, World as small static nested classes. Use records only for immutable data (e.g. sprites), not for objects updated each frame.
+3. World methods: resize, step(double dt), draw, frame.
+4. Terminal helpers: termSize, stty.
+5. main(String[] args): flags, setup, signal handling, loop, cleanup in try/finally.
+
+# Rendering
+
+- world.grid is an array of w*h cells. Each frame: reset all cells to (' ', -1), draw the scene into the grid, then serialize.
+- frame() builds ONE string (StringBuilder): for each row write "\u001b[ROW;1H" (ROW is 1-based) then the cells of that row. Emit a color code "\u001b[38;5;Nm" only when the color changes; "\u001b[0m" for color -1 and at row end. Convert it to a byte[] (US_ASCII) and send it with one System.out.write(bytes, 0, bytes.length) call, then flush. Never clear the whole screen per frame.
+- In --mono mode emit no color codes at all.
+- Setup string on start: "\u001b[?1049h\u001b[?25l\u001b[?7l\u001b[2J" (alt screen, hide cursor, no autowrap, clear once).
+- Restore string on exit (in finally): "\u001b[0m\u001b[?7h\u001b[?25h\u001b[?1049l".
+- A put(x, y, ch, col) helper must ignore out-of-bounds coordinates and ignore spaces (spaces are transparent).
+
+# Terminal size
+
+Java 21 cannot call ioctl TIOCGWINSZ without JNI or preview features, so shell out to `stty size`:
+
+    Process p = new ProcessBuilder("stty", "size")
+            .redirectInput(ProcessBuilder.Redirect.INHERIT).start();
+    String out = new String(p.getInputStream().readAllBytes()).trim();
+    p.waitFor();
+    String[] parts = out.split("\\s+");
+
+stty acts on its stdin, and ProcessBuilder gives the child a pipe by default, so every stty call MUST inherit stdin. Otherwise it always fails and silently returns the fallback size.
+
+The first token is rows, the second is columns. If the command fails, the output does not parse as two numbers, or either is 0, return 80colx24rows. Call it at startup and from a daemon watcher thread that polls every 1 s (Java has no supported API for catching SIGWINCH), never per frame. The watcher only records the new size and sets a resize flag; the main loop does the resize. On resize, reallocate the grid and write "\u001b[2J" once.
+
+# Input and signals
+
+- Run `stty -g` via ProcessBuilder (capture stdout, inherit stdin) to save the terminal state, then `stty cbreak -echo` (inherit stdin). On exit run `stty <saved>` (inherit stdin). If saved is empty, skip both.
+- A daemon thread calls System.in.read() in a loop. If the value is 'q', 'Q' or 27 (Esc), set a volatile quit flag. If it returns -1 (EOF) or throws, the thread just returns. Ctrl-C is not read here: cbreak leaves signals enabled, so it arrives as SIGINT.
+- Register a JVM shutdown hook (Runtime.addShutdownHook) to cover SIGINT, SIGTERM, SIGHUP: it sets the quit flag, joins the main thread with a 1.5 s timeout so no frame is drawn after the restore, then restores the terminal. The finally block and the hook share one cleanup method, guarded by an AtomicBoolean so it runs at most once.
+- Main loop: while not quit, handle the resize flag, compute dt from System.nanoTime() elapsed time, cap it at 0.25 s, then step and draw, pacing frames to --fps with Thread.sleep.
+
+# Scene (top to bottom, rows are 0-based)
+
+- Row 0: water surface. For each x, v = Math.sin(x*0.45 + t*2.5) + 0.5*Math.sin(x*0.17 - t*1.3). Map v in [-1.5, 1.5] to an index 0..3 (clamp) into the chars "_,-~" and use blue/cyan colors (27, 33, 39, 45).
+- Last 2 rows (h-2 and h-1): sand. Pick each char from " .:,'." using a cheap deterministic hash of (x, y) so it does not flicker. Color 179 or 182.
+- Water rows are 1 .. h-3.
+- Seaweed: at least 3 strands, more on wide terminals (about w/20 extra). Each has x as a fraction of width (so it survives resize), a random phase, height 4..8, green color (22, 28, 34, 40). Draw from row h-3 upward. Segment i is '(' if i is even, ')' if odd. Horizontal offset of segment i = round(Math.sin(t*1.5 + phase + i*0.5) * (0.4 + 0.25*i)).
+- Decorations on the sand, drawn after the seaweed: a rock (2 lines: " .--. " and "(____)") at x = w/5, a shell "(@)" at x = w*7/10, pebbles "oOo" at x = w*9/20.
+- Fish: --fish N of them (default 8). Three sprite kinds, defined facing right:
+      "><>"
+      "><(((o>"
+      "  .---. " over "><(___o)>"   (2 lines)
+  Generate the left-facing version by mirroring: pad all lines to equal width, reverse each line, then swap < with >, ( with ), / with \ using a char-by-char mapping applied in a single pass (do not use chained String.replace calls, which would undo each other). Each fish has double x, a speed of 3..12 columns/second (negative = swims left), a depth in [0,1] that maps to a row inside the water, a small sine bob, and a random color from a list of at least 8 colors in 160..220. When fully off-screen on the side it is heading toward, respawn it on the opposite side with new random kind, speed, depth, color. Keep the sprite's lines inside rows 1..h-3.
+- Bubbles: each fish has a small random chance per second to emit a bubble at its mouth (front end); each seaweed strand occasionally emits one at its top. A bubble has base x, double y, upward speed 1.5..4.5 rows/second, a phase, and a kind 0..2 for the chars ".oO". Drawn x = round(base x + Math.sin(t*3 + phase)*0.8). When y < 1.6 draw '*' (pop). Remove it when y < 0.8. Cap the total at 200 bubbles.
+- Draw order: sand, seaweed, decorations, fish, bubbles, water surface.
+- If the terminal has fewer than 24 columns or fewer than 10 rows, draw only the text "too small" and nothing else.
+
+# CLI
+
+Java has no argparse, so parse the arguments manually: --fish (int, default 8, clamp 0..200), --fps (int, default 20, clamp 1..60), --mono (boolean flag, default false), --seed (int, default 0 meaning time-based). Provide a custom help/usage that prints to stdout: a one-line description, a note that all flags are optional, each flag with its default, and "Keys: q or Esc quits." Parse flags BEFORE touching the terminal, so --help returns instantly without changing terminal state.
+
+# Done when
+
+- `javac Aquarium.java` passes and the program runs (`java Aquarium`, or `java Aquarium.java`).
+- No flicker, no crash on resize, low CPU.
+- Terminal is fully restored on q, Esc, Ctrl-C, SIGTERM, and on any exception.
+- A short comment above each major section.
