@@ -63,13 +63,32 @@ b) You have already run the code-architect once, and want to put in a particular
 
 If spec-global exists, the command asks whether to use it or regenerate it.
 
-## demo
+## Demo spec files
 
-Copy "sample-spec" to "spec", then start up opencode, and do /code-architect
+I've provided a sample demo target,to write a text based "aquarium" program.
 
-It is written to create a program in GoLang, but feel free to change that!
+Copy "sample-spec-xyy" to "spec", then start up opencode, and do /code-architect
 
-## tuning target
+The following were timed on my rtx 4090, with 128k token context, using
+Qwen4 UD_Q4_K_M
+
+| Language | time to gen |
+| --- | --- |
+|  golang | 35m |
+|  java   | 45m |
+|  python | 25m |
+|  C      | 32m |
+
+Note that each sample spec file does have some language-specific tuning. Be actualy careful when
+you write your own spec files. It matters a LOT to the final results, how well you write
+your spec files. Garbage in, garbage out, as they say.
+
+(high end models like Claude Opus and GPT Astra/Sol are good things to use, if thats an option for you)
+
+I would be interested in seeing other people's demo spec files too!
+
+
+## Tuning target
 
 This was developed using Qwen4 Q4, on a 24GB vram card, so it presumes you want to fit into
 128k token context. If that isnt your boundary, you may want to tweak the hardcoded "1000 words" limit
