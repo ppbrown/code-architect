@@ -1,0 +1,74 @@
+
+# code-architect
+
+This repo implements command `/code-architect` in the opencode harness.
+
+The reason for its existence is an experiment to provide a smallscale "Software Factory"
+using Local LLM and limited local GPU resources.
+
+A single task that is too complex for a 128k token context, may be better conquered if it can
+be split up into seperate modular tasks.
+
+See the "demo" section below, for a sample spec that is unreliably implemented using
+vanilla opencode, but is more reliably generated using /code-architect
+
+## How does it work?
+
+The `/code-architect` command looks in the current directory for a file named "spec".
+It will then split up the spec file into smaller files, suitable for easier parsing by agents.
+It will then run individual agents for each generated file.
+
+
+## Calling the command
+
+In opencode, just type `/code-architect` in the directory with your "spec" file.
+(it will tab-autocomplete)
+
+Warning: This will work best with a specification that is a list of functionality to implement.
+It will create a seperate file, "spec-global" for things that must be true of all subfunctions.
+However, if the contents of this file end up being more than 1000 tokens, the algorithm will
+likely not function properly
+
+
+## Installing
+
+To use /code-architect, opencode has to be able to find the files under .opencode/
+
+To install it for yourself globally:
+
+    mkdir -p ~/.config/opencode
+    cp -r .opencode/agents .opencode/commands ~/.config/opencode/
+
+
+Or for a single project:
+
+    # Just use this repo!
+    # clone it to whereever you like, then do
+    cp /path/to/your/spec  spec
+
+
+## spec-global
+
+"spec-global" is a special extraction of global rules from the original spec file. It will be
+included by all agents
+
+It is the one dynamic file that is reasonably expected to be human edited. There are two reasons you might
+consider this:
+
+a) You know ahead of time that you want to hand-create some kind of global context for the agents,
+that is either more detailed, or less detailed, than what might be drawn out of the full spec
+
+b) You have already run the code-architect once, and want to put in a particular constraint before re-running
+
+If spec-global exists, the command asks whether to use it or regenerate it.
+
+## demo
+
+Copy "sample-spec" to "spec", then start up opencode, and do /code-architect
+
+# See also
+
+If you dont already have opencode and a nice LLM like Qwen4 installed on your machine, try using my
+installer wrapper at:
+
+[https://github.com/ppbrown/local-llm](https://github.com/ppbrown/local-llm)
