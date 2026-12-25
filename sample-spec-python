@@ -1,0 +1,73 @@
+You are writing a small Python program. 
+
+# Task
+
+Animated ASCII aquarium for a Linux terminal. Standard library only, in a single script (e.g., aquarium.py). 
+
+# Hard rules
+
+- Only these imports are allowed: argparse, fcntl, math, random, signal, struct, subprocess, sys, termios, threading, time.
+- Use ASCII characters only in the output art (no unicode, no emoji). Then every character is exactly one terminal column.
+- One main loop, one frame clock, one update+draw per frame.
+- Do not call sys.exit after setup. Wrap the loop in try/finally so terminal cleanup always runs.
+
+# Program structure (follow this layout)
+
+1. Constants and sprite data.
+2. Types: cell (ch: str, col: int), fish, bubble, weed, world, as small classes or NamedTuples.
+3. world methods: resize, step(dt: float), draw, frame.
+4. Terminal helpers: term_size, stty.
+5. main(): flags, setup, signal handling, loop, cleanup in try/finally.
+
+# Rendering
+
+- world.grid is a list of w*h cells. Each frame: reset all cells to (' ', -1), draw the scene into the grid, then serialize.
+- frame() builds ONE string: for each row write "\x1b[ROW;1H" (ROW is 1-based) then the cells of that row. Emit a color code "\x1b[38;5;Nm" only when the color changes; "\x1b[0m" for color -1 and at row end. Write the whole thing to sys.stdout with a single write call. Never clear the whole screen per frame.
+- In --mono mode emit no color codes at all.
+- Setup string on start: "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J" (alt screen, hide cursor, no autowrap, clear once).
+- Restore string on exit (in finally): "\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l".
+- A put(x, y, ch, col) helper must ignore out-of-bounds coordinates and ignore spaces (spaces are transparent).
+
+# Terminal size
+
+Use ioctl TIOCGWINSZ:
+
+    ws = fcntl.ioctl(sys.stdout.fileno(), termios.TIOCGWINSZ, struct.pack("HHHH", 0, 0, 0, 0))
+    rows, cols = struct.unpack("HHHH", ws)[:2]
+
+rows is ws[0], columns is ws[1]. If the ioctl raises or either is 0, return 80colx24rows.
+Call it only at startup and on SIGWINCH, never per frame. After resize, reallocate the grid and write "\x1b[2J" once.
+
+# Input and signals
+
+- Run `stty -g` via subprocess (stdin inherited) to save the terminal state, then `stty cbreak -echo`. On exit run `stty <saved>`. If saved is empty, skip both.
+- A daemon thread reads sys.stdin.buffer one byte at a time. If it reads exactly 1 byte and it is 'q', 'Q', 27 (Esc) or 3 (Ctrl-C), set a quit flag. If the read errors or hits EOF, the thread just returns.
+- signal.signal handlers for SIGINT, SIGTERM, SIGHUP, SIGWINCH. SIGWINCH sets a resize flag; the others set the quit flag. Handlers must only set flags, never draw.
+- Main loop: while not quit, handle the resize flag, compute dt from time.monotonic() elapsed time, cap it at 0.25 s, then step and draw, pacing frames to --fps with time.sleep.
+
+# Scene (top to bottom, rows are 0-based)
+
+- Row 0: water surface. For each x, v = sin(x*0.45 + t*2.5) + 0.5*sin(x*0.17 - t*1.3). Map v in [-1.5, 1.5] to an index 0..3 (clamp) into the chars "_,-~" and use blue/cyan colors (27, 33, 39, 45).
+- Last 2 rows (h-2 and h-1): sand. Pick each char from " .:,'." using a cheap deterministic hash of (x, y) so it does not flicker. Color 179 or 182.
+- Water rows are 1 .. h-3.
+- Seaweed: at least 3 strands, more on wide terminals (about w/20 extra). Each has x as a fraction of width (so it survives resize), a random phase, height 4..8, green color (22, 28, 34, 40). Draw from row h-3 upward. Segment i is '(' if i is even, ')' if odd. Horizontal offset of segment i = round(sin(t*1.5 + phase + i*0.5) * (0.4 + 0.25*i)).
+- Decorations on the sand, drawn after the seaweed: a rock (2 lines: " .--. " and "(____)") at x = w/5, a shell "(@)" at x = w*7/10, pebbles "oOo" at x = w*9/20.
+- Fish: --fish N of them (default 8). Three sprite kinds, defined facing right:
+      "><>"
+      "><(((o>"
+      "  .---. " over "><(___o)>"   (2 lines)
+  Generate the left-facing version by mirroring: pad all lines to equal width, reverse each line, then swap < with >, ( with ), / with \ using str.translate with a translation table (which swaps in a single pass). Each fish has float x, a speed of 3..12 columns/second (negative = swims left), a depth in [0,1] that maps to a row inside the water, a small sine bob, and a random color from a list of at least 8 colors in 160..220. When fully off-screen on the side it is heading toward, respawn it on the opposite side with new random kind, speed, depth, color. Keep the sprite's lines inside rows 1..h-3.
+- Bubbles: each fish has a small random chance per second to emit a bubble at its mouth (front end); each seaweed strand occasionally emits one at its top. A bubble has base x, float y, upward speed 1.5..4.5 rows/second, a phase, and a kind 0..2 for the chars ".oO". Drawn x = round(base x + sin(t*3 + phase)*0.8). When y < 1.6 draw '*' (pop). Remove it when y < 0.8. Cap the total at 200 bubbles.
+- Draw order: sand, seaweed, decorations, fish, bubbles, water surface.
+- If the terminal has fewer than 24 columns or fewer than 10 rows, draw only the text "too small" and nothing else.
+
+# CLI
+
+Use argparse: --fish (int, default 8, clamp 0..200), --fps (int, default 20, clamp 1..60), --mono (store_true, default False), --seed (int, default 0 meaning time-based). Provide a custom help/usage that prints to stdout: a one-line description, a note that all flags are optional, each flag with its default, and "Keys: q or Esc quits." Parse flags BEFORE touching the terminal, so --help returns instantly without changing terminal state.
+
+# Done when
+
+- `python -m py_compile aquarium.py` passes and the program runs.
+- No flicker, no crash on resize, low CPU.
+- Terminal is fully restored on q, Esc, Ctrl-C, SIGTERM, and on any exception.
+- A short comment above each major section.
