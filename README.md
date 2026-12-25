@@ -73,7 +73,7 @@ It is written to create a program in GoLang, but feel free to change that!
 This was developed using Qwen4 Q4, on a 24GB vram card, so it presumes you want to fit into
 128k token context. If that isnt your boundary, you may want to tweak the hardcoded "1000 words" limit
 in 
-[.opencode/agents/code-architect/sort.md] (.opencode/agents/code-architect/sort.md)
+[.opencode/agents/code-architect/sort.md](.opencode/agents/code-architect/sort.md)
 
 # See also
 
