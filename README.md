@@ -1,7 +1,7 @@
 
 # code-architect
 
-This repo implements command `/code-architect` in the opencode harness.
+This repo implements command `/code-architect` for opencode.
 
 The reason for its existence is an experiment to provide a smallscale "Software Factory"
 using Local LLM and limited local GPU resources.
@@ -65,6 +65,15 @@ If spec-global exists, the command asks whether to use it or regenerate it.
 ## demo
 
 Copy "sample-spec" to "spec", then start up opencode, and do /code-architect
+
+It is written to create a program in GoLang, but feel free to change that!
+
+## tuning target
+
+This was developed using Qwen4 Q4, on a 24GB vram card, so it presumes you want to fit into
+128k token context. If that isnt your boundary, you may want to tweak the hardcoded "1000 words" limit
+in 
+[.opencode/agents/code-architect/sort.md] (.opencode/agents/code-architect/sort.md)
 
 # See also
 
