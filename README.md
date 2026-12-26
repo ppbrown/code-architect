@@ -74,16 +74,18 @@ Qwen4 UD_Q4_K_M
 
 | Language | time to gen |
 | --- | --- |
-|  golang | 35m |
+|  golang | 36m |
 |  java   | 45m |
-|  python | 25m |
-|  C      | 32m |
+|  python | 23m |
+|  C      | 24m |
 
-Note that each sample spec file does have some language-specific tuning. Be actualy careful when
-you write your own spec files. It matters a LOT to the final results, how well you write
-your spec files. Garbage in, garbage out, as they say.
+Note that each sample spec file does have some language-specific tuning. So,
+some of the time difference is probably due to that.
+Be careful when you write your own spec files. 
+It matters a LOT to the final results, how well you write your spec files.
+Garbage in, garbage out, as they say.
 
-(high end models like Claude Opus and GPT Astra/Sol are good things to use, if thats an option for you)
+(high end models like Claude Opus and GPT Astra/Sol are good things to use if thats an option for you)
 
 I would be interested in seeing other people's demo spec files too!
 
