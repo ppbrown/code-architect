@@ -14,6 +14,7 @@ Rules:
 
 - Follow every directive in `spec-global`.
 - Do not implement the features in `spec-task01`. Use it only to choose a suitable structure.
+- Follow any program structure or layout directives in `spec-global` and `spec-task01`, but create only the parts needed now.
 - Do not add placeholder code for features you are guessing at.
 - Do not install packages or modify the system. If something needed is missing, report it.
 - Do not modify any `spec*` file. Do not run git commands that change anything.
