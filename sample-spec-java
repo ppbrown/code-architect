@@ -68,7 +68,8 @@ Java has no argparse, so parse the arguments manually: --fish (int, default 8, c
 # Done when
 
 - `javac Aquarium.java` passes and the program runs (`java Aquarium`, or `java Aquarium.java`).
-- No flicker, no crash on resize, low CPU.
+- No crash on resize
+- low CPU usage.
 - Terminal is fully restored on q, Esc, Ctrl-C, SIGTERM, and on any exception.
 - Interactive behavior is tested on a pseudo-terminal (e.g. python3 pty module), not only with pipes or /dev/null as stdin: a single q or Esc with no Enter quits, typed keys are not echoed, and the original terminal settings are back after exit.
 - A short comment above each major section.

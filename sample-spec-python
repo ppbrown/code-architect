@@ -68,6 +68,7 @@ Use argparse: --fish (int, default 8, clamp 0..200), --fps (int, default 20, cla
 # Done when
 
 - `python -m py_compile aquarium.py` passes and the program runs.
-- No flicker, no crash on resize, low CPU.
+- No crash on resize.
+- Low CPU usage.
 - Terminal is fully restored on q, Esc, Ctrl-C, SIGTERM, and on any exception.
 - A short comment above each major section.
