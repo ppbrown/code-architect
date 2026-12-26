@@ -36,6 +36,8 @@ Launch agent `code-architect/sort` with prompt: "Split ./spec-nonglobal into spe
 
 Then list the `spec-task[0-9][0-9]` files. There must be at least one, starting at `spec-task01`.
 
+Note any warnings the sort agent reported (task files over the word goal, a word goal under 100 words, directives that belong in spec-global, criteria that could not be made testable). You will report these at the end.
+
 # Step 3: code-architect/bootstrap
 
 Launch agent `code-architect/bootstrap` with prompt: "Create the initial program from spec-global and spec-task01."
@@ -57,5 +59,13 @@ If that also reports FAIL, stop, and tell the user which task failed and why. Do
 # Finish
 
 Report briefly: the main file, the test command, and one PASS/FAIL line per task file.
+
+Then report a "Warnings" section. Include:
+- any task file over the word goal: run `wc -w spec-global` and `wc -w spec-task[0-9][0-9]`, compute the goal (1000 minus the spec-global count, capped at 300), and report every file over it, with the sort agent's reason if it gave one;
+- directives that several tasks need and so belong in `spec-global` (sort agent);
+- criteria that could not be turned into testable steps (sort agent);
+- a word goal under 100 words, meaning `spec-global` is too large (sort agent);
+- directives a tasks agent reported as not tested automatically.
+If there are none, say so.
 
 If at any step an agent fails to produce its expected files, stop and tell the user.
