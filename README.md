@@ -67,7 +67,7 @@ If spec-global exists, the command asks whether to use it or regenerate it.
 
 I've provided a sample demo target,to write a text based "aquarium" program.
 
-Copy "sample-spec-xyy" to "spec", then start up opencode, and do /code-architect
+Copy "sample-spec-(language)" to "spec", then start up opencode, and do /code-architect
 
 The following were timed on my rtx 4090, with 128k token context, using
 Qwen4 UD_Q4_K_M
@@ -88,6 +88,15 @@ Garbage in, garbage out, as they say.
 (high end models like Claude Opus and GPT Astra/Sol are good things to use if thats an option for you)
 
 I would be interested in seeing other people's demo spec files too!
+
+## Building your owm spec files
+
+The full `sample-spec-lang` files originally started as a smaller, simpler file:
+`sample-spec-simple`
+
+I had AI augment it with likely helpful details for each language. This is probably a good pattern to follow:
+Write up a simple spec of how you would like your own program to behave. Then once you have that settled,
+augment it with specific implementation choices relevant to your implementation.
 
 
 ## Tuning target
